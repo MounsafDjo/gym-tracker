@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>My Training Tracker</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#111827">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Custom CSS - 100% Offline, No Build Step */
+    :root {
+      --bg-main: #111827; --bg-card: #1f2937; --bg-input: #111827;
+      --text-main: #f9fafb; --text-muted: #9ca3af; --border: #374151;
+      --blue: #3b82f6; --blue-active: #2563eb;
+      --green: #16a34a; --green-active: #15803d;
+      --purple: #9333ea; --purple-active: #7e22ce;
+      --yellow: #ca8a04; --yellow-active: #a16207;
+      --red: #dc2626; --red-active: #b91c1c;
+      --gray: #374151; --gray-active: #4b5563;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg-main); color: var(--text-main); padding-bottom: 80px; -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { display: none; }
+
+    header { background: var(--bg-card); padding: 16px; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+    h1 { color: #60a5fa; font-size: 1.25rem; font-weight: bold; }
+    main { padding: 16px; }
+
+    .hidden { display: none !important; }
+    .space-y > * + * { margin-top: 16px; }
+    .flex { display: flex; gap: 8px; }
+    .flex-1 { flex: 1; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; }
+
+    .btn { width: 100%; padding: 16px; border-radius: var(--radius); border: none; font-size: 1.1rem; font-weight: bold; color: white; cursor: pointer; transition: background 0.2s; }
+    .btn-blue { background: var(--blue); } .btn-blue:active { background: var(--blue-active); }
+    .btn-green { background: var(--green); } .btn-green:active { background: var(--green-active); }
+    .btn-purple { background: var(--purple); } .btn-purple:active { background: var(--purple-active); }
+    .btn-yellow { background: var(--yellow); } .btn-yellow:active { background: var(--yellow-active); }
+    .btn-red { background: var(--red); } .btn-red:active { background: var(--red-active); }
+    .btn-gray { background: var(--gray); } .btn-gray:active { background: var(--gray-active); }
+    .btn-outline { background: transparent; border: 2px dashed var(--border); color: var(--text-muted); }
+    .btn-outline:active { background: var(--bg-card); }
+    .btn-sm { width: auto; padding: 8px 16px; font-size: 0.9rem; border-radius: 8px; }
+
+    .card { background: var(--bg-card); padding: 16px; border-radius: var(--radius); border: 1px solid var(--border); }
+    .card-title { font-size: 1.1rem; color: #93c5fd; font-weight: bold; margin-bottom: 12px; }
+
+    .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 40px; gap: 8px; text-align: center; }
+    .grid-header { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; }
+
+    input, select { background: var(--bg-input); border: 1px solid var(--border); color: white; padding: 10px; border-radius: 6px; text-align: center; width: 100%; font-size: 1rem; }
+    input:focus, select:focus { outline: none; border-color: var(--blue); }
+    select { text-align: left; }
+
+    .del-btn { background: rgba(220, 38, 38, 0.2); color: #f87171; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .del-btn:active { background: rgba(220, 38, 38, 0.4); }
+
+    .text-sm { font-size: 0.875rem; }
+    .text-muted { color: var(--text-muted); }
+    .mb-4 { margin-bottom: 16px; }
+    .mt-8 { margin-top: 32px; }
+    .border-b { border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="header-title">Training Tracker</h1>
+    <button id="back-btn" onclick="showScreen('home-screen')" class="btn btn-gray btn-sm hidden">Back</button>
+  </header>
+
+  <main>
+    <!-- HOME SCREEN -->
+    <div id="home-screen" class="space-y">
+      <button onclick="startWorkout('A')" class="btn btn-blue">Start Workout A (Upper)</button>
+      <button onclick="startWorkout('B')" class="btn btn-green">Start Workout B (Legs)</button>
+      <button onclick="openProgress()" class="btn btn-purple">View Progress</button>
+      <button onclick="openTemplates()" class="btn btn-yellow">Edit Templates</button>
+      <button onclick="openHistory()" class="btn btn-gray">History & Backup</button>
+    </div>
+
+    <!-- WORKOUT SCREEN -->
+    <div id="workout-screen" class="hidden space-y">
+      <div id="workout-list" class="space-y"></div>
+      <button onclick="addCustomExercise()" class="btn btn-outline">+ Add Custom Exercise</button>
+      <button onclick="finishWorkout()" class="btn btn-red mt-8">Finish & Save Workout</button>
+    </div>
+
+    <!-- PROGRESS SCREEN -->
+    <div id="progress-screen" class="hidden space-y">
+      <div class="flex">
+        <select id="chart-exercise" onchange="updateChart()" class="flex-1"></select>
+        <select id="chart-metric" onchange="updateChart()">
+          <option value="1rm">Est. 1RM</option>
+          <option value="top">Top Weight</option>
+          <option value="vol">Total Volume</option>
+        </select>
+      </div>
+      <div class="card">
+        <canvas id="progressChart"></canvas>
+      </div>
+    </div>
+
+    <!-- TEMPLATES SCREEN -->
+    <div id="templates-screen" class="hidden space-y"></div>
+
+    <!-- HISTORY SCREEN -->
+    <div id="history-screen" class="hidden space-y">
+      <div class="flex mb-4">
+        <button onclick="exportData()" class="btn btn-blue flex-1">Export Backup</button>
+        <button onclick="importData()" class="btn btn-red flex-1">Import Backup</button>
+      </div>
+      <div id="history-list" class="space-y"></div>
+    </div>
+  </main>
+
+  <script>
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(granted => {
+        if (granted) console.log("Persistent storage granted.");
+      });
+    }
+
+    const defaultData = {
+      templates: {
+        A: ["Incline Smith Machine", "Push Ups", "Pull Ups", "Lat Pull Down", "One Hand Rows", "Shrugs", "Abs", "Preacher Curls", "Triceps Extention", "Katana for Triceps", "Hammer Curl", "Bayesian Curl", "Pec Deck", "Reverse Pec Deck"],
+        B: ["Squats", "Leg Press", "Romanian Deadlift", "Leg Extensions", "Leg Curls", "Calf Raises"]
+      },
+      sessions: []
+    };
+
+    let appData = JSON.parse(localStorage.getItem('workoutData')) || defaultData;
+    let currentTemplate = '';
+    let chartInstance = null;
+
+    function saveData() {
+      try {
+        localStorage.setItem('workoutData', JSON.stringify(appData));
+      } catch (e) {
+        alert("Error saving data! Your device storage might be full or in private mode.");
+      }
+    }
+
+    function showScreen(screenId) {
+      ['home-screen', 'workout-screen', 'progress-screen', 'history-screen', 'templates-screen'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+
+      const backBtn = document.getElementById('back-btn');
+      if(screenId === 'home-screen') {
+        backBtn.classList.add('hidden');
+        document.getElementById('header-title').innerText = "Training Tracker";
+      } else {
+        backBtn.classList.remove('hidden');
+      }
+    }
+
+    function startWorkout(template) {
+      currentTemplate = template;
+      document.getElementById('header-title').innerText = `Workout ${template}`;
+      const list = document.getElementById('workout-list');
+      list.innerHTML = '';
+
+      appData.templates[template].forEach(exName => {
+        list.appendChild(createExerciseCard(exName));
+      });
+      showScreen('workout-screen');
+    }
+
+    function createExerciseCard(name) {
+      const card = document.createElement('div');
+      card.className = 'card exercise-card';
+      card.dataset.name = name;
+
+      let lastWeight = "";
+      for (let i = appData.sessions.length - 1; i >= 0; i--) {
+        const ex = appData.sessions[i].exercises.find(e => e.name === name);
+        if (ex && ex.sets.length > 0) {
+          lastWeight = Math.max(...ex.sets.map(s => s.weight));
+          break;
+        }
+      }
+
+      card.innerHTML = `
+        <h2 class="card-title">${name}</h2>
+        <div class="grid-4 grid-header">
+          <div>Weight</div><div>Reps</div><div>RIR</div><div>Del</div>
+        </div>
+        <div class="sets-container space-y mb-4"></div>
+        <button onclick="addSetRow(this, '${lastWeight}')" class="btn btn-gray btn-sm w-full">+ Add Set</button>
+      `;
+      addSetRow(card.querySelector('button'), lastWeight);
+      return card;
+    }
+
+    function addSetRow(btn, lastWeight) {
+      const container = btn.previousElementSibling;
+      const row = document.createElement('div');
+      row.className = 'set-row grid-4';
+      row.innerHTML = `
+        <input type="number" inputmode="decimal" placeholder="${lastWeight || 'kg'}" class="weight-input">
+        <input type="number" inputmode="numeric" placeholder="reps" class="reps-input">
+        <input type="number" inputmode="numeric" placeholder="RIR" class="rir-input">
+        <button onclick="this.parentElement.remove()" class="del-btn">X</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function addCustomExercise() {
+      const name = prompt("Enter exercise name:");
+      if (name) {
+        document.getElementById('workout-list').appendChild(createExerciseCard(name));
+        if(confirm(`Save "${name}" to Workout ${currentTemplate} permanently?`)) {
+          if (!appData.templates[currentTemplate].includes(name)) {
+            appData.templates[currentTemplate].push(name);
+            saveData();
+          }
+        }
+      }
+    }
+
+    function finishWorkout() {
+      const session = {
+        id: Date.now(),
+        date: new Date().toISOString().split('T')[0],
+        template: currentTemplate,
+        exercises: []
+      };
+
+      document.querySelectorAll('.exercise-card').forEach(card => {
+        const name = card.dataset.name;
+        const sets = [];
+        card.querySelectorAll('.set-row').forEach(row => {
+          const w = parseFloat(row.querySelector('.weight-input').value);
+          const r = parseInt(row.querySelector('.reps-input').value);
+          const rir = parseInt(row.querySelector('.rir-input').value);
+
+          if (!isNaN(w) && !isNaN(r)) {
+            sets.push({ weight: w, reps: r, rir: isNaN(rir) ? null : rir });
+          }
+        });
+        if (sets.length > 0) session.exercises.push({ name, sets });
+      });
+
+      if (session.exercises.length > 0) {
+        appData.sessions.push(session);
+        saveData();
+        showScreen('home-screen');
+      } else {
+        // FIX 1: Alert the user but keep them on the workout screen so they don't lose their place
+        alert("No sets logged. Add some sets before saving, or click 'Back' at the top to cancel.");
+      }
+    }
+
+    function openTemplates() {
+      document.getElementById('header-title').innerText = "Edit Templates";
+      renderTemplates();
+      showScreen('templates-screen');
+    }
+
+    function renderTemplates() {
+      const container = document.getElementById('templates-screen');
+      container.innerHTML = '';
+
+      ['A', 'B'].forEach(tpl => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        let html = `<h2 class="card-title">Workout ${tpl}</h2><div class="space-y mb-4">`;
+
+        appData.templates[tpl].forEach((ex, index) => {
+          html += `
+            <div class="flex-between" style="background: var(--bg-input); padding: 10px; border-radius: 6px;">
+              <span>${ex}</span>
+              <button onclick="removeTemplateExercise('${tpl}', ${index})" class="del-btn" style="padding: 4px 12px;">X</button>
+            </div>
+          `;
+        });
+        html += `</div><button onclick="addTemplateExercise('${tpl}')" class="btn btn-gray">+ Add Exercise to ${tpl}</button>`;
+        div.innerHTML = html;
+        container.appendChild(div);
+      });
+    }
+
+    function removeTemplateExercise(tpl, index) {
+      if(confirm("Remove this exercise from template?")) {
+        appData.templates[tpl].splice(index, 1);
+        saveData();
+        renderTemplates();
+      }
+    }
+
+    function addTemplateExercise(tpl) {
+      const name = prompt("Enter new exercise name:");
+      if(name && !appData.templates[tpl].includes(name)) {
+        appData.templates[tpl].push(name);
+        saveData();
+        renderTemplates();
+      }
+    }
+
+    function openProgress() {
+      document.getElementById('header-title').innerText = "Progress";
+      const select = document.getElementById('chart-exercise');
+      const exercises = new Set();
+      appData.sessions.forEach(s => s.exercises.forEach(e => exercises.add(e.name)));
+
+      select.innerHTML = '';
+      Array.from(exercises).sort().forEach(ex => {
+        const opt = document.createElement('option');
+        opt.value = ex; opt.innerText = ex;
+        select.appendChild(opt);
+      });
+
+      if(exercises.size > 0) updateChart();
+      showScreen('progress-screen');
+    }
+
+    function updateChart() {
+      const exName = document.getElementById('chart-exercise').value;
+      const metric = document.getElementById('chart-metric').value;
+      const labels = [], data = [];
+
+      appData.sessions.forEach(s => {
+        const ex = s.exercises.find(e => e.name === exName);
+        if (ex) {
+          let val = 0;
+          if (metric === '1rm') val = Math.max(...ex.sets.map(set => set.weight * (1 + set.reps / 30)));
+          else if (metric === 'top') val = Math.max(...ex.sets.map(set => set.weight));
+          else if (metric === 'vol') val = ex.sets.reduce((sum, set) => sum + (set.weight * set.reps), 0);
+
+          labels.push(s.date);
+          data.push(val.toFixed(1));
+        }
+      });
+
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById('progressChart').getContext('2d');
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: metric === '1rm' ? 'Est 1RM (kg)' : metric === 'top' ? 'Top Weight (kg)' : 'Volume (kg)',
+            data: data, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.2)',
+            borderWidth: 3, tension: 0.3, fill: true, pointBackgroundColor: '#fff'
+          }]
+        },
+        options: {
+          responsive: true, color: '#9ca3af',
+          // FIX 2: Added ticks color back to both axes so text is readable
+          scales: {
+            x: { grid: { color: '#374151' }, ticks: { color: '#9ca3af' } },
+            y: { grid: { color: '#374151' }, ticks: { color: '#9ca3af' } }
+          },
+          plugins: { legend: { labels: { color: '#fff' } } }
+        }
+      });
+    }
+
+    function openHistory() {
+      document.getElementById('header-title').innerText = "History";
+      const list = document.getElementById('history-list');
+      list.innerHTML = '';
+
+      [...appData.sessions].reverse().forEach(s => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          <div class="flex-between border-b">
+            <h3 class="card-title" style="margin:0;">${s.date} - Workout ${s.template}</h3>
+            <button onclick="deleteSession(${s.id})" class="del-btn" style="padding: 4px 8px;">Delete</button>
+          </div>
+          <div class="text-sm text-muted space-y" style="margin-top: 8px;">
+            ${s.exercises.map(e => `<div><strong style="color:white;">${e.name}:</strong> ${e.sets.length} sets (Top: ${Math.max(...e.sets.map(set=>set.weight))}kg)</div>`).join('')}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+      showScreen('history-screen');
+    }
+
+    function deleteSession(id) {
+      if(confirm("Delete this entire workout?")) {
+        appData.sessions = appData.sessions.filter(s => s.id !== id);
+        saveData();
+        openHistory();
+      }
+    }
+
+    function exportData() {
+      const dataStr = JSON.stringify(appData);
+      navigator.clipboard.writeText(dataStr).then(() => {
+        alert("Backup copied to clipboard! Paste it in your notes app.");
+      }).catch(() => prompt("Copy this text manually:", dataStr));
+    }
+
+    async function importData() {
+      let text = "";
+      try { text = await navigator.clipboard.readText(); } catch (err) {}
+      if (!text || !text.includes("templates")) text = prompt("Paste your backup JSON here:");
+
+      if (text) {
+        try {
+          const data = JSON.parse(text);
+          if (data.templates && data.templates.A && data.templates.B && Array.isArray(data.sessions)) {
+            if(confirm("This will overwrite your current data. Proceed?")) {
+              appData = data;
+              saveData();
+              alert("Import successful!");
+              showScreen('home-screen');
+            }
+          } else {
+            alert("Invalid backup format. Missing templates or sessions.");
+          }
+        } catch (e) {
+          alert("Failed to parse JSON. Make sure you copied the whole thing.");
+        }
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
+    }
+  </script>
+</body>
+</html>
